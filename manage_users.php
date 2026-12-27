@@ -29,124 +29,449 @@ if ($resUsers) {
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Manage Users & RFID (Admin)</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 1040px; margin: 40px auto; padding: 0 16px; color: #111; }
-    nav { display: flex; gap: 14px; margin-bottom: 20px; flex-wrap: wrap; }
-    .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
-    .toolbar input { flex: 1; min-width: 240px; padding: 10px; font-size: 0.95rem; }
-    table { width: 100%; border-collapse: collapse; }
-    th, td { border: 1px solid #ddd; padding: 10px; text-align: left; font-size: 0.9rem; }
-    th { background: #f8fafc; }
-    .badge { padding: 3px 8px; border-radius: 6px; font-size: 0.8rem; font-weight: 600; }
-    .badge-active { background: #dcfce7; color: #166534; }
-    .badge-inactive { background: #fee2e2; color: #991b1b; }
-    .badge-custom { background: #e0f2fe; color: #075985; }
-    button { padding: 7px 12px; cursor: pointer; font-weight: 600; }
-    .btn-danger { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
-    .actions-cell { white-space: nowrap; display: flex; gap: 6px; }
-    .msg { margin-bottom: 14px; padding: 10px 12px; border-radius: 8px; }
-    .ok { background: #dcfce7; color: #166534; }
-    .err { background: #fee2e2; color: #991b1b; }
+    :root {
+      --bg-deep: #070d1a;
+      --bg-mid: #0f172a;
+      --bg-elev: #1e293b;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --text-primary: #0f172a;
+      --text-muted: #64748b;
+      --text-on-dark: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --ring: rgba(37, 99, 235, 0.18);
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --success-bg: #dcfce7;
+      --success-fg: #166534;
+      --success-bd: #86efac;
+      --danger-bg: #fee2e2;
+      --danger-fg: #991b1b;
+      --danger-bd: #fca5a5;
+      --info-bg: #e0f2fe;
+      --info-fg: #075985;
+      --shadow-card: 0 24px 60px -15px rgba(2, 6, 23, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08);
+      --radius-sm: 10px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --radius-pill: 999px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: var(--text-primary);
+      background:
+        radial-gradient(ellipse 80% 55% at 85% 0%, rgba(37, 99, 235, 0.32), transparent 60%),
+        radial-gradient(ellipse 70% 50% at 10% 100%, rgba(14, 165, 233, 0.22), transparent 55%),
+        linear-gradient(160deg, var(--bg-deep) 0%, var(--bg-mid) 55%, var(--bg-elev) 100%);
+      padding: 28px 16px 48px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .nav a {
+      text-decoration: none;
+      color: var(--text-on-dark);
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 8px 16px;
+      border-radius: var(--radius-pill);
+      font-size: 0.88rem;
+      font-weight: 600;
+      backdrop-filter: blur(10px);
+      transition: background 0.18s ease, transform 0.15s ease, border-color 0.18s ease;
+    }
+
+    .nav a:hover {
+      background: rgba(255, 255, 255, 0.18);
+      border-color: rgba(255, 255, 255, 0.3);
+      transform: translateY(-1px);
+    }
+
+    .nav a.is-active {
+      background: var(--primary);
+      border-color: rgba(147, 197, 253, 0.55);
+      color: #ffffff;
+      box-shadow: 0 8px 20px -6px rgba(37, 99, 235, 0.75);
+    }
+
+    .panel {
+      background: var(--surface);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .page-header {
+      margin-bottom: 18px;
+    }
+
+    .page-title {
+      margin: 0;
+      font-size: clamp(1.45rem, 2.5vw, 1.85rem);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+    }
+
+    .page-subtitle {
+      margin: 4px 0 0;
+      color: var(--text-muted);
+      font-size: 0.95rem;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .toolbar input {
+      flex: 1 1 260px;
+      padding: 11px 13px;
+      font-size: 0.95rem;
+      color: var(--text-primary);
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .toolbar input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3.5px var(--ring);
+    }
+
+    #rowCount {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      border-radius: var(--radius-pill);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 820px;
+    }
+
+    th, td {
+      padding: 11px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.9rem;
+      vertical-align: middle;
+    }
+
+    th {
+      background: var(--surface-soft);
+      color: var(--text-muted);
+      font-size: 0.76rem;
+      font-weight: 750;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      position: sticky;
+      top: 0;
+    }
+
+    tbody tr:hover { background: var(--surface-soft); }
+    tbody tr:last-child td { border-bottom: none; }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.84rem;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+
+    .badge-active { background: var(--success-bg); color: var(--success-fg); }
+    .badge-inactive { background: var(--danger-bg); color: var(--danger-fg); }
+    .badge-custom { background: var(--info-bg); color: var(--info-fg); margin-right: 4px; }
+
+    .actions-cell {
+      white-space: nowrap;
+      display: flex;
+      gap: 6px;
+    }
+
+    button {
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text-primary);
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 650;
+      transition: background 0.15s ease, transform 0.12s ease, opacity 0.15s ease;
+    }
+
+    button:hover:not(:disabled) { transform: translateY(-1px); background: var(--surface-soft); }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--primary);
+      border-color: transparent;
+      color: #ffffff;
+      box-shadow: 0 6px 16px -6px rgba(37, 99, 235, 0.7);
+    }
+
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+
+    .btn-danger {
+      background: var(--danger-bg);
+      color: var(--danger-fg);
+      border-color: var(--danger-bd);
+    }
+
+    .msg {
+      margin-bottom: 14px;
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 0.92rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+
+    .ok { background: var(--success-bg); color: var(--success-fg); border-color: var(--success-bd); }
+    .err { background: var(--danger-bg); color: var(--danger-fg); border-color: var(--danger-bd); }
+
+    .empty-row td {
+      text-align: center;
+      color: var(--text-muted);
+      padding: 28px 16px;
+    }
 
     /* Modal */
     .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.45);
-      display: flex; align-items: center; justify-content: center; padding: 16px;
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.62);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
     }
+
     .modal-backdrop[hidden] { display: none; }
+
     .modal {
-      background: #fff; border-radius: 12px; padding: 20px; width: 100%; max-width: 480px;
-      box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+      background: var(--surface);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      width: 100%;
+      max-width: 500px;
+      box-shadow: var(--shadow-card);
+      max-height: 92vh;
+      overflow-y: auto;
     }
-    .modal label { display: block; margin-top: 10px; font-weight: 600; font-size: 0.9rem; }
-    .modal input, .modal select { width: 100%; padding: 9px; margin-top: 4px; box-sizing: border-box; }
-    .inline-check { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-weight: 600; }
+
+    .modal h2 {
+      margin: 0 0 6px;
+      font-size: 1.3rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .modal label {
+      display: block;
+      margin-top: 12px;
+      font-weight: 700;
+      font-size: 0.86rem;
+    }
+
+    .modal input,
+    .modal select {
+      width: 100%;
+      padding: 10px 12px;
+      margin-top: 5px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      font-size: 0.93rem;
+      outline: none;
+    }
+
+    .modal input:focus,
+    .modal select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3.5px var(--ring);
+    }
+
+    .inline-check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 14px;
+      font-weight: 700;
+      font-size: 0.88rem;
+    }
+
     .inline-check input { width: auto; margin: 0; }
-    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
-    .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      margin-top: 20px;
+    }
+
+    @media (max-width: 768px) {
+      .panel { padding: 20px; border-radius: var(--radius-md); }
+    }
+
+    @media (max-width: 480px) {
+      body { padding: 16px 12px 36px; }
+      .grid-3 { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
-  <nav>
-    <a href="index.php">Tap Kiosk</a>
-    <a href="register.php">Register</a>
-    <a href="manage_users.php"><strong>Manage Users / RFID</strong></a>
-    <a href="logs.php">Logs</a>
-    <a href="logout.php">Logout</a>
-  </nav>
+  <div class="container">
+    <nav class="nav">
+      <a href="index.php">Tap Kiosk</a>
+      <a href="register.php">Register</a>
+      <a href="manage_users.php" class="is-active">Manage Users / RFID</a>
+      <a href="logs.php">Logs</a>
+      <a href="logout.php">Logout</a>
+    </nav>
 
-  <h1>Manage Users & RFID</h1>
-  <div id="pageMsg" class="msg" hidden></div>
+    <main class="panel">
+      <div class="page-header">
+        <h1 class="page-title">Manage Users & RFID</h1>
+        <p class="page-subtitle">Maghanap, mag-edit ng RFID/schedule, o mag-delete ng user records</p>
+      </div>
 
-  <div class="toolbar">
-    <input
-      type="text"
-      id="searchInput"
-      placeholder="Maghanap gamit ang RFID UID, ID No., o Pangalan..."
-      autocomplete="off"
-    >
-    <span id="rowCount"></span>
+      <div id="pageMsg" class="msg" hidden></div>
+
+      <div class="toolbar">
+        <input
+          type="text"
+          id="searchInput"
+          placeholder="Maghanap gamit ang RFID UID, ID No., o Pangalan..."
+          autocomplete="off"
+        >
+        <span id="rowCount"></span>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>RFID UID</th>
+              <th>ID No.</th>
+              <th>Name</th>
+              <th>Department</th>
+              <th>Schedule / Oras</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody">
+            <?php if (!$users): ?>
+              <tr class="empty-row"><td colspan="7">Wala pang naka-register na user.</td></tr>
+            <?php else: ?>
+              <?php foreach ($users as $u): ?>
+                <?php
+                  $hasCustom = !empty($u['custom_start_time']) && !empty($u['custom_end_time']);
+                  $schedLabel = $hasCustom
+                    ? substr($u['custom_start_time'], 0, 5) . ' - ' . substr($u['custom_end_time'], 0, 5) . ' (Grace ' . (int)($u['custom_grace_minutes'] ?? 0) . 'm)'
+                    : $u['shift_name'] . ' (' . substr($u['shift_start'], 0, 5) . ' - ' . substr($u['shift_end'], 0, 5) . ')';
+                ?>
+                <tr data-search="<?= htmlspecialchars(strtolower($u['rfid_uid'] . ' ' . $u['student_or_emp_no'] . ' ' . $u['full_name'] . ' ' . $u['department'])) ?>">
+                  <td><code><?= htmlspecialchars($u['rfid_uid']) ?></code></td>
+                  <td><?= htmlspecialchars($u['student_or_emp_no']) ?></td>
+                  <td><?= htmlspecialchars($u['full_name']) ?></td>
+                  <td><?= htmlspecialchars($u['department']) ?></td>
+                  <td>
+                    <?php if ($hasCustom): ?>
+                      <span class="badge badge-custom">Custom</span>
+                    <?php endif; ?>
+                    <?= htmlspecialchars($schedLabel) ?>
+                  </td>
+                  <td>
+                    <span class="badge <?= $u['status'] === 'active' ? 'badge-active' : 'badge-inactive' ?>">
+                      <?= htmlspecialchars($u['status']) ?>
+                    </span>
+                  </td>
+                  <td class="actions-cell">
+                    <button
+                      type="button"
+                      class="edit-btn"
+                      data-user='<?= htmlspecialchars(json_encode($u, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT), ENT_QUOTES, 'UTF-8') ?>'
+                    >Edit</button>
+                    <button
+                      type="button"
+                      class="btn-danger delete-btn"
+                      data-id="<?= (int)$u['id'] ?>"
+                      data-name="<?= htmlspecialchars($u['full_name'], ENT_QUOTES, 'UTF-8') ?>"
+                      data-uid="<?= htmlspecialchars($u['rfid_uid'], ENT_QUOTES, 'UTF-8') ?>"
+                    >Delete</button>
+                  </td>
+                </tr>
+              <?php endforeach; ?>
+            <?php endif; ?>
+          </tbody>
+        </table>
+      </div>
+    </main>
   </div>
-
-  <table>
-    <thead>
-      <tr>
-        <th>RFID UID</th>
-        <th>ID No.</th>
-        <th>Name</th>
-        <th>Department</th>
-        <th>Schedule / Oras</th>
-        <th>Status</th>
-        <th>Action</th>
-      </tr>
-    </thead>
-    <tbody id="tableBody">
-      <?php if (!$users): ?>
-        <tr class="empty-row"><td colspan="7">Wala pang naka-register na user.</td></tr>
-      <?php else: ?>
-        <?php foreach ($users as $u): ?>
-          <?php
-            $hasCustom = !empty($u['custom_start_time']) && !empty($u['custom_end_time']);
-            $schedLabel = $hasCustom
-              ? substr($u['custom_start_time'], 0, 5) . ' - ' . substr($u['custom_end_time'], 0, 5) . ' (Grace ' . (int)($u['custom_grace_minutes'] ?? 0) . 'm)'
-              : $u['shift_name'] . ' (' . substr($u['shift_start'], 0, 5) . ' - ' . substr($u['shift_end'], 0, 5) . ')';
-          ?>
-          <tr data-search="<?= htmlspecialchars(strtolower($u['rfid_uid'] . ' ' . $u['student_or_emp_no'] . ' ' . $u['full_name'] . ' ' . $u['department'])) ?>">
-            <td><code><?= htmlspecialchars($u['rfid_uid']) ?></code></td>
-            <td><?= htmlspecialchars($u['student_or_emp_no']) ?></td>
-            <td><?= htmlspecialchars($u['full_name']) ?></td>
-            <td><?= htmlspecialchars($u['department']) ?></td>
-            <td>
-              <?php if ($hasCustom): ?>
-                <span class="badge badge-custom">Custom</span>
-              <?php endif; ?>
-              <?= htmlspecialchars($schedLabel) ?>
-            </td>
-            <td>
-              <span class="badge <?= $u['status'] === 'active' ? 'badge-active' : 'badge-inactive' ?>">
-                <?= htmlspecialchars($u['status']) ?>
-              </span>
-            </td>
-            <td class="actions-cell">
-              <button
-                type="button"
-                class="edit-btn"
-                data-user='<?= htmlspecialchars(json_encode($u, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT), ENT_QUOTES, 'UTF-8') ?>'
-              >Edit</button>
-              <button
-                type="button"
-                class="btn-danger delete-btn"
-                data-id="<?= (int)$u['id'] ?>"
-                data-name="<?= htmlspecialchars($u['full_name'], ENT_QUOTES, 'UTF-8') ?>"
-                data-uid="<?= htmlspecialchars($u['rfid_uid'], ENT_QUOTES, 'UTF-8') ?>"
-              >Delete</button>
-            </td>
-          </tr>
-        <?php endforeach; ?>
-      <?php endif; ?>
-    </tbody>
-  </table>
 
   <!-- Edit Modal (Admin Only) -->
   <div id="editModal" class="modal-backdrop" hidden>
@@ -204,7 +529,7 @@ if ($resUsers) {
 
         <div class="modal-actions">
           <button type="button" id="cancelBtn">Cancel</button>
-          <button type="submit">Save Changes</button>
+          <button type="submit" class="btn-primary">Save Changes</button>
         </div>
       </form>
     </div>
