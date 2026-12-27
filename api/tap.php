@@ -2,10 +2,17 @@
 header('Content-Type: application/json; charset=utf-8');
 require_once __DIR__ . '/../config/db.php';
 
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    echo json_encode(['ok' => false, 'type' => 'error', 'message' => 'Method not allowed.']);
+    exit;
+}
+
 $raw = json_decode(file_get_contents('php://input'), true);
 $uid = trim($raw['rfid_uid'] ?? '');
 
 if ($uid === '') {
+    http_response_code(400);
     echo json_encode(['ok' => false, 'type' => 'error', 'message' => 'Walang nabasang RFID UID.']);
     exit;
 }
@@ -25,16 +32,18 @@ $stmt = $mysqli->prepare("
 $stmt->bind_param('s', $uid);
 $stmt->execute();
 $user = $stmt->get_result()->fetch_assoc();
+$stmt->close();
 
 if (!$user || $user['status'] !== 'active') {
+    http_response_code(404);
     echo json_encode(['ok' => false, 'type' => 'error', 'message' => "Unregistered o inactive card: {$uid}"]);
     exit;
 }
 
-$userId    = (int)$user['id'];
-$nowTime   = date('H:i:s');
-$today     = date('Y-m-d');
-$logDate   = $today;
+$userId   = (int)$user['id'];
+$nowTime  = date('H:i:s');
+$today    = date('Y-m-d');
+$logDate  = $today;
 
 $hasCustom  = !empty($user['custom_start_time']) && !empty($user['custom_end_time']);
 $startTime  = $hasCustom ? $user['custom_start_time'] : $user['start_time'];
@@ -55,12 +64,14 @@ $stmt = $mysqli->prepare("SELECT id, time_in, time_out, updated_at FROM attendan
 $stmt->bind_param('is', $userId, $logDate);
 $stmt->execute();
 $log = $stmt->get_result()->fetch_assoc();
+$stmt->close();
 
 if (!$log) {
     $lateStatus = ($nowTs > $cutoffTs) ? 'late' : 'on_time';
     $stmt = $mysqli->prepare("INSERT INTO attendance_logs (user_id, log_date, time_in, late_status) VALUES (?, ?, ?, ?)");
     $stmt->bind_param('isss', $userId, $logDate, $nowTime, $lateStatus);
     $stmt->execute();
+    $stmt->close();
 
     echo json_encode([
         'ok' => true,
@@ -72,9 +83,10 @@ if (!$log) {
     exit;
 }
 
-$lastUpdate = strtotime($log['updated_at']);
-if (($nowTs - $lastUpdate) < 60) {
+$lastUpdate = !empty($log['updated_at']) ? strtotime($log['updated_at']) : 0;
+if ($lastUpdate > 0 && ($nowTs - $lastUpdate) < 60) {
     $remaining = 60 - ($nowTs - $lastUpdate);
+    http_response_code(429);
     echo json_encode([
         'ok' => false,
         'type' => 'cooldown',
@@ -85,9 +97,10 @@ if (($nowTs - $lastUpdate) < 60) {
 }
 
 $logId = (int)$log['id'];
-$stmt = $mysqli->prepare("UPDATE attendance_logs SET time_out = ? WHERE id = ?");
+$stmt = $mysqli->prepare("UPDATE attendance_logs SET time_out = ?, updated_at = NOW() WHERE id = ?");
 $stmt->bind_param('si', $nowTime, $logId);
 $stmt->execute();
+$stmt->close();
 
 echo json_encode([
     'ok' => true,

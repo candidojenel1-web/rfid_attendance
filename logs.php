@@ -28,9 +28,15 @@ if ($deptFilter !== '') {
 $sql .= " ORDER BY l.time_in ASC";
 
 $stmt = $mysqli->prepare($sql);
+if (!$stmt) {
+    error_log('logs prepare failed: ' . $mysqli->error);
+    http_response_code(500);
+    die('Database query failed.');
+}
 $stmt->bind_param($types, ...$params);
 $stmt->execute();
 $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+$stmt->close();
 
 foreach ($rows as &$r) {
     $hasCustom = !empty($r['custom_start_time']) && !empty($r['custom_end_time']);
@@ -44,11 +50,27 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="attendance_' . $dateFilter . '.csv"');
     $out = fopen('php://output', 'w');
+    fwrite($out, "\xEF\xBB\xBF");
+
+    $csvSafe = static function ($val): string {
+        $s = (string)($val ?? '');
+        if ($s !== '' && preg_match('/^[=+\-@\t\r]/', $s)) {
+            return "'" . $s;
+        }
+        return $s;
+    };
+
     fputcsv($out, ['Date', 'ID No.', 'Full Name', 'Department', 'Shift', 'Time In', 'Time Out', 'Status']);
     foreach ($rows as $r) {
         fputcsv($out, [
-            $r['log_date'], $r['student_or_emp_no'], $r['full_name'],
-            $r['department'], $r['shift_display'], $r['time_in'], $r['time_out'], $r['late_status']
+            $csvSafe($r['log_date']),
+            $csvSafe($r['student_or_emp_no']),
+            $csvSafe($r['full_name']),
+            $csvSafe($r['department']),
+            $csvSafe($r['shift_display']),
+            $csvSafe($r['time_in']),
+            $csvSafe($r['time_out']),
+            $csvSafe($r['late_status']),
         ]);
     }
     fclose($out);

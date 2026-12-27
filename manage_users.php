@@ -132,7 +132,7 @@ if ($resUsers) {
               <button
                 type="button"
                 class="edit-btn"
-                data-user='<?= htmlspecialchars(json_encode($u), ENT_QUOTES, 'UTF-8') ?>'
+                data-user='<?= htmlspecialchars(json_encode($u, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT), ENT_QUOTES, 'UTF-8') ?>'
               >Edit</button>
               <button
                 type="button"
@@ -323,20 +323,44 @@ if ($resUsers) {
       modal.hidden = true;
     });
 
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !modal.hidden) {
+        modal.hidden = true;
+      }
+    });
+
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const payload = Object.fromEntries(new FormData(form).entries());
       payload.use_custom = useCustom.checked;
 
-      const data = await postJson('api/update_user.php', payload);
+      if (payload.use_custom && (!payload.custom_start_time || !payload.custom_end_time)) {
+        pageMsg.hidden = false;
+        pageMsg.className = 'msg err';
+        pageMsg.textContent = 'Ilagay ang Custom Start at End Time.';
+        return;
+      }
 
-      pageMsg.hidden = false;
-      pageMsg.className = 'msg ' + (data.ok ? 'ok' : 'err');
-      pageMsg.textContent = data.message;
+      const submitBtn = form.querySelector('button[type="submit"]');
+      submitBtn.disabled = true;
 
-      if (data.ok) {
-        modal.hidden = true;
-        setTimeout(() => location.reload(), 500);
+      try {
+        const data = await postJson('api/update_user.php', payload);
+        pageMsg.hidden = false;
+        pageMsg.className = 'msg ' + (data.ok ? 'ok' : 'err');
+        pageMsg.textContent = data.message;
+
+        if (data.ok) {
+          modal.hidden = true;
+          setTimeout(() => location.reload(), 500);
+        } else {
+          submitBtn.disabled = false;
+        }
+      } catch {
+        pageMsg.hidden = false;
+        pageMsg.className = 'msg err';
+        pageMsg.textContent = 'Network error habang sine-save ang changes.';
+        submitBtn.disabled = false;
       }
     });
   </script>

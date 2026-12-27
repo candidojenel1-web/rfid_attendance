@@ -26,8 +26,12 @@ $shiftId = (int)($raw['shift_id'] ?? 0);
 $status  = (($raw['status'] ?? 'active') === 'inactive') ? 'inactive' : 'active';
 
 $useCustom = !empty($raw['use_custom']);
-$cStart = ($useCustom && !empty($raw['custom_start_time'])) ? $raw['custom_start_time'] : null;
-$cEnd   = ($useCustom && !empty($raw['custom_end_time'])) ? $raw['custom_end_time'] : null;
+$cStartRaw = $useCustom ? trim((string)($raw['custom_start_time'] ?? '')) : '';
+$cEndRaw   = $useCustom ? trim((string)($raw['custom_end_time'] ?? '')) : '';
+$validTime = static fn(string $t): bool => (bool)preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/', $t);
+
+$cStart = ($useCustom && $cStartRaw !== '') ? $cStartRaw : null;
+$cEnd   = ($useCustom && $cEndRaw !== '') ? $cEndRaw : null;
 $cGrace = ($useCustom && isset($raw['custom_grace_minutes']) && $raw['custom_grace_minutes'] !== '')
     ? max(0, (int)$raw['custom_grace_minutes'])
     : null;
@@ -38,10 +42,23 @@ if ($id <= 0 || $uid === '' || $code === '' || $name === '' || $dept === '' || $
     exit;
 }
 
-if ($useCustom && (!$cStart || !$cEnd)) {
+if ($useCustom && (!$cStart || !$cEnd || !$validTime($cStart) || !$validTime($cEnd))) {
     http_response_code(400);
-    echo json_encode(['ok' => false, 'message' => 'Ilagay ang Custom Start at End Time.']);
+    echo json_encode(['ok' => false, 'message' => 'Ilagay ang valid na Custom Start at End Time.']);
     exit;
+}
+
+$shiftCheck = $mysqli->prepare("SELECT id FROM shifts WHERE id = ? LIMIT 1");
+if ($shiftCheck) {
+    $shiftCheck->bind_param('i', $shiftId);
+    $shiftCheck->execute();
+    if (!$shiftCheck->get_result()->fetch_assoc()) {
+        $shiftCheck->close();
+        http_response_code(400);
+        echo json_encode(['ok' => false, 'message' => 'Invalid ang napiling shift.']);
+        exit;
+    }
+    $shiftCheck->close();
 }
 
 $stmt = $mysqli->prepare(
@@ -50,15 +67,25 @@ $stmt = $mysqli->prepare(
          shift_id = ?, custom_start_time = ?, custom_end_time = ?, custom_grace_minutes = ?, status = ?
      WHERE id = ?"
 );
+if (!$stmt) {
+    error_log('update_user prepare failed: ' . $mysqli->error);
+    http_response_code(500);
+    echo json_encode(['ok' => false, 'message' => 'Database error.']);
+    exit;
+}
 $stmt->bind_param(
     'ssssissisi',
     $uid, $code, $name, $dept, $shiftId, $cStart, $cEnd, $cGrace, $status, $id
 );
 
 if ($stmt->execute()) {
+    $stmt->close();
     echo json_encode(['ok' => true, 'message' => "Na-update na si {$name}."]);
 } else {
-    if ($mysqli->errno === 1062) {
+    $errno = $stmt->errno ?: $mysqli->errno;
+    error_log('update_user execute failed: ' . $stmt->error);
+    $stmt->close();
+    if ($errno === 1062) {
         http_response_code(409);
         echo json_encode(['ok' => false, 'message' => 'Duplicate na ang RFID UID o ID Number.']);
     } else {

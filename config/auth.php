@@ -4,7 +4,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 function is_admin_logged_in(): bool {
-    return !empty($_SESSION['admin_id']);
+    return isset($_SESSION['admin_id']) && (int)$_SESSION['admin_id'] > 0;
 }
 
 function require_admin_page(): void {
