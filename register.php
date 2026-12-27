@@ -27,10 +27,8 @@ if ($res) {
 </head>
 <body>
   <nav>
-    <a href="index.php">Tap Kiosk</a>
+   <
     <a href="register.php">Register</a>
-    
-    <a href="logs.php">Logs</a>
     <a href="logout.php">Logout</a>
   </nav>
 
