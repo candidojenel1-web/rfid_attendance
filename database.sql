@@ -1,0 +1,33 @@
+CREATE DATABASE IF NOT EXISTS rfid_attendance
+  CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE rfid_attendance;
+
+CREATE TABLE IF NOT EXISTS users (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  rfid_uid VARCHAR(64) NOT NULL UNIQUE,
+  student_or_emp_no VARCHAR(50) NOT NULL UNIQUE,
+  full_name VARCHAR(120) NOT NULL,
+  department VARCHAR(80) NOT NULL,
+  status ENUM('active','inactive') DEFAULT 'active',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS attendance_logs (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  log_date DATE NOT NULL,
+  time_in TIME DEFAULT NULL,
+  time_out TIME DEFAULT NULL,
+  late_status ENUM('on_time','late') DEFAULT 'on_time',
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_user_date (user_id, log_date),
+  CONSTRAINT fk_logs_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS admins (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  username VARCHAR(60) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  full_name VARCHAR(120) NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
